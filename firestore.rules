@@ -1,0 +1,238 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidHttpsUrl(url) {
+      return url is string && url.size() >= 8 && url.size() <= 600 && url.matches('^https://.*$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'displayName', 'preferredStyles', 'photographyInterests',
+          'completedChallenges', 'sessionsCount', 'saveHistoryOptIn', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'displayName', 'preferredStyles', 'photographyInterests',
+          'completedChallenges', 'sessionsCount', 'saveHistoryOptIn', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.preferredStyles is list && data.preferredStyles.size() <= 12
+        && data.photographyInterests is list && data.photographyInterests.size() <= 12
+        && data.completedChallenges is list && data.completedChallenges.size() <= 40
+        && data.sessionsCount is int && data.sessionsCount >= 0 && data.sessionsCount <= 100000
+        && data.saveHistoryOptIn is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateAccount(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'aiConsentGranted', 'aiConsentTimestamp', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'aiConsentGranted', 'aiConsentTimestamp', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.email is string && data.email.size() <= 200
+        && data.aiConsentGranted is bool
+        && data.aiConsentTimestamp is string && data.aiConsentTimestamp.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCoachingSession(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'goal', 'title', 'summary', 'overallScore',
+          'scores', 'actionPlan', 'analysisMode', 'thumbnailDataUrl', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'goal', 'title', 'summary', 'overallScore',
+          'scores', 'actionPlan', 'analysisMode', 'thumbnailDataUrl', 'createdAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.goal is string && data.goal.size() >= 1 && data.goal.size() <= 64
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.summary is string && data.summary.size() <= 800
+        && data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100
+        && data.scores is map
+        && data.actionPlan is list && data.actionPlan.size() <= 10
+        && data.analysisMode in ['gemini', 'demo']
+        && data.thumbnailDataUrl is string && data.thumbnailDataUrl.size() <= 180000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedPose(data, userId) {
+      return data.keys().hasAll([
+          'uid', 'title', 'imageUrl', 'thumbnailUrl', 'sourcePageUrl',
+          'sourceName', 'creator', 'category', 'style', 'collectionId',
+          'groupSize', 'aiSummary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'title', 'imageUrl', 'thumbnailUrl', 'sourcePageUrl',
+          'sourceName', 'creator', 'category', 'style', 'collectionId',
+          'groupSize', 'aiSummary', 'createdAt'
+        ])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && isValidHttpsUrl(data.imageUrl)
+        && isValidHttpsUrl(data.thumbnailUrl)
+        && isValidHttpsUrl(data.sourcePageUrl)
+        && data.sourceName is string && data.sourceName.size() >= 1 && data.sourceName.size() <= 80
+        && data.creator is string && data.creator.size() <= 80
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 64
+        && data.style is string && data.style.size() <= 48
+        && data.collectionId is string && data.collectionId.size() >= 1 && data.collectionId.size() <= 128
+        && data.groupSize is string && data.groupSize.size() <= 32
+        && data.aiSummary is string && data.aiSummary.size() <= 600
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPoseCollection(data, userId) {
+      return data.keys().hasAll(['uid', 'name', 'description', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'name', 'description', 'createdAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 80
+        && data.description is string && data.description.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId) && resource.data.uid == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredStyles', 'photographyInterests', 'saveHistoryOptIn', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['completedChallenges', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['sessionsCount', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && docId == 'info' && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidPrivateAccount(incoming(), userId)
+          && incoming().updatedAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(docId)
+          && docId == 'info'
+          && isOwner(userId)
+          && isValidPrivateAccount(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['aiConsentGranted', 'aiConsentTimestamp', 'email', 'updatedAt']);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && docId == 'info' && isOwner(userId);
+      }
+
+      match /sessions/{sessionId} {
+        allow get: if isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(sessionId)
+          && isOwner(userId)
+          && isValidCoachingSession(incoming(), userId)
+          && incoming().createdAt == request.time;
+
+        allow update: if false;
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(sessionId) && isOwner(userId);
+      }
+
+      match /savedPoses/{poseId} {
+        allow get: if isValidId(userId) && isValidId(poseId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(poseId)
+          && isOwner(userId)
+          && isValidSavedPose(incoming(), userId)
+          && incoming().createdAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(poseId)
+          && isOwner(userId)
+          && isValidSavedPose(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['collectionId', 'aiSummary']);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(poseId) && isOwner(userId);
+      }
+
+      match /poseCollections/{collectionId} {
+        allow get: if isValidId(userId) && isValidId(collectionId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(collectionId)
+          && isOwner(userId)
+          && isValidPoseCollection(incoming(), userId)
+          && incoming().createdAt == request.time;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(collectionId)
+          && isOwner(userId)
+          && isValidPoseCollection(incoming(), userId)
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description']);
+
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(collectionId) && isOwner(userId);
+      }
+    }
+  }
+}

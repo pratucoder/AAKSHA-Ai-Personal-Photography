@@ -1,0 +1,107 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Photography coach profile preferences and challenge progress for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "preferredStyles": { "type": "array", "maxLength": 12 },
+        "photographyInterests": { "type": "array", "maxLength": 12 },
+        "completedChallenges": { "type": "array", "maxLength": 40 },
+        "sessionsCount": { "type": "number" },
+        "saveHistoryOptIn": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "preferredStyles", "photographyInterests", "completedChallenges", "sessionsCount", "saveHistoryOptIn", "createdAt", "updatedAt"]
+    },
+    "PrivateAccount": {
+      "title": "PrivateAccount",
+      "description": "Strict owner-only PII and AI consent audit metadata.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "aiConsentGranted": { "type": "boolean" },
+        "aiConsentTimestamp": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "aiConsentGranted", "aiConsentTimestamp", "updatedAt"]
+    },
+    "CoachingSession": {
+      "title": "CoachingSession",
+      "description": "Saved photo analysis session metrics and compact preview.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "goal": { "type": "string", "maxLength": 64 },
+        "title": { "type": "string", "maxLength": 140 },
+        "summary": { "type": "string", "maxLength": 800 },
+        "overallScore": { "type": "number" },
+        "scores": { "type": "object" },
+        "actionPlan": { "type": "array", "maxLength": 10 },
+        "analysisMode": { "type": "string", "enum": ["gemini", "demo"] },
+        "thumbnailDataUrl": { "type": "string", "maxLength": 180000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "goal", "title", "summary", "overallScore", "scores", "actionPlan", "analysisMode", "thumbnailDataUrl", "createdAt"]
+    },
+    "SavedPose": {
+      "title": "SavedPose",
+      "description": "Bookmarked pose reference photo or imported personal pose card assigned to a collection.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 160 },
+        "imageUrl": { "type": "string", "maxLength": 600 },
+        "thumbnailUrl": { "type": "string", "maxLength": 600 },
+        "sourcePageUrl": { "type": "string", "maxLength": 600 },
+        "sourceName": { "type": "string", "maxLength": 80 },
+        "creator": { "type": "string", "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 64 },
+        "style": { "type": "string", "maxLength": 48 },
+        "collectionId": { "type": "string", "maxLength": 128 },
+        "groupSize": { "type": "string", "maxLength": 32 },
+        "aiSummary": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "title", "imageUrl", "thumbnailUrl", "sourcePageUrl", "sourceName", "creator", "category", "style", "collectionId", "groupSize", "aiSummary", "createdAt"]
+    },
+    "PoseCollection": {
+      "title": "PoseCollection",
+      "description": "Personal pose inspiration collection board created by a user.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "name": { "type": "string", "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "name", "description", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User studio profile preferences and challenge tracking."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/PrivateAccount" },
+      "description": "Strict PII and AI consent audit metadata accessible only to the owner."
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/CoachingSession" },
+      "description": "User coaching sessions saved with opt-in."
+    },
+    "/users/{userId}/savedPoses/{poseId}": {
+      "schema": { "$ref": "#/entities/SavedPose" },
+      "description": "User bookmarked pose references and personal imports."
+    },
+    "/users/{userId}/poseCollections/{collectionId}": {
+      "schema": { "$ref": "#/entities/PoseCollection" },
+      "description": "User custom pose inspiration boards."
+    }
+  }
+}
